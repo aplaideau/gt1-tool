@@ -141,8 +141,10 @@ function onMsg(e){
 }
 function pick(){
   const ins=[...access.inputs.values()],outs=[...access.outputs.values()];
-  $('ports').textContent='Entrées : '+(ins.map(p=>p.name).join(', ')||'aucune')+' | Sorties : '+(outs.map(p=>p.name).join(', ')||'aucune');
-  const f=l=>l.find(p=>/gt-?1/i.test(p.name))||l.find(p=>/boss|roland/i.test(p.name))||l[0]||null;
+  const list='Entrées : '+(ins.map(p=>p.name).join(', ')||'aucune')+' | Sorties : '+(outs.map(p=>p.name).join(', ')||'aucune');
+  $('ports').textContent=list;log(list);
+  const virt=/midiweb|r[ée]seau|network|session|iac|bluetooth/i;
+  const f=l=>l.find(p=>/gt-?1/i.test(p.name))||l.find(p=>/boss|roland/i.test(p.name))||l.find(p=>!virt.test(p.name))||null;
   if(inp)inp.onmidimessage=null;
   inp=f(ins);out=f(outs);
   if(inp)inp.onmidimessage=onMsg;
@@ -150,7 +152,7 @@ function pick(){
   led('l2',ok?'on':'bad');
   ['bId','bEd','bName','bRaw'].forEach(id=>$(id).disabled=!ok);
   log(ok?'Ports utilisés : '+inp.name+' / '+out.name:'GT-1 introuvable. Vérifie le câble et que la pédale est allumée.');
-  if(ok)verdict('GT-1 vue. Lance le test 2.');
+  verdict(ok?'GT-1 vue. Lance le test 2.':'GT-1 non détectée : seuls des ports virtuels sont visibles. Vérifie le câble, puis rebranche.');
 }
 $('bConnect').onclick=async()=>{
   if(!navigator.requestMIDIAccess){log('Impossible : pas de Web MIDI.');return}
