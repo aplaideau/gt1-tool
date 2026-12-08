@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Test MIDI GT-1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: atelier, direct, une checklist de banc de test
+   IDEA: la face d'une pédale d'effet — LED, boîtier, sérigraphie
+   PICTURE: le boîtier de test lui-même avec 3 LED d'état
+   COLOUR and TYPE: graphite, rouge LED, blanc sérigraphie ; Archivo + JetBrains Mono
+   LAYOUT: une colonne de 640px, étapes empilées */
+:root{color-scheme:light dark;--bg:light-dark(#eceae6,#16171a);--box:light-dark(#2a2c31,#24262b);--ink:light-dark(#18191c,#eceae6);--silk:#f2f0ea;--mute:light-dark(#5d6068,#9a9ca3);--led:#ff3b30;--ok:#34c759;--warn:#ffb020;--line:light-dark(#cfccc5,#34363c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+main{max-width:640px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:32px;line-height:1.05;margin:8px 0 6px;font-weight:800;text-wrap:balance}
+p{margin:0 0 12px}
+.m{color:var(--mute);font-size:14px}
+button,input{font:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:0;background:var(--led);color:#fff;font-weight:600;cursor:pointer}
+button.sec{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button:disabled{opacity:.4}
+button:focus-visible,input:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+input{font-size:16px;min-height:44px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);font-family:'JetBrains Mono',monospace;width:100%}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<style>
+.pedal{background:var(--box);color:var(--silk);border-radius:18px;padding:20px;box-shadow:inset 0 1px 0 #ffffff1a,0 10px 24px #0004;margin:14px 0 22px}
+.leds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;text-align:center}
+.led{width:22px;height:22px;border-radius:50%;margin:0 auto 8px;background:#3a3c42;box-shadow:inset 0 2px 3px #0008}
+.led.on{background:var(--ok);box-shadow:0 0 12px var(--ok)}
+.led.bad{background:var(--led);box-shadow:0 0 12px var(--led)}
+.led.wait{background:var(--warn);box-shadow:0 0 12px var(--warn);animation:bl 1s infinite}
+@keyframes bl{50%{opacity:.35}}
+.lab{font-size:13px;line-height:1.3;color:#cfcdc6}
+.verdict{margin-top:16px;padding-top:14px;border-top:1px solid #ffffff22;font-weight:600}
+</style>
+<h1>Test MIDI de la BOSS GT-1</h1>
+<p class="m">Vérifie si l'iPhone peut dialoguer avec la GT-1 en SysEx via ce navigateur.</p>
+<div class="pedal">
+  <div class="leds">
+    <div><div class="led" id="l1"></div><div class="lab">Web MIDI<br>disponible</div></div>
+    <div><div class="led" id="l2"></div><div class="lab">GT-1<br>détectée</div></div>
+    <div><div class="led" id="l3"></div><div class="lab">SysEx<br>aller-retour</div></div>
+  </div>
+  <div class="verdict" id="verdict">Pas encore testé.</div>
+</div>
+
+<style>
+.step{border-top:1px solid var(--line);padding:18px 0}
+.step h2{font-size:20px;margin:0 0 6px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ports{font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--mute);margin-top:8px;overflow-wrap:anywhere}
+.out{font-family:'JetBrains Mono',monospace;font-size:15px;margin-top:10px;font-weight:600}
+details{margin-top:10px}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--mute)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin:8px 0}
+.grid2 label{font-size:13px;color:var(--mute)}
+</style>
+<section class="step">
+  <h2>1. Connexion</h2>
+  <p class="m">Branche la GT-1 (allumée) à l'iPhone en USB, puis appuie sur le bouton.</p>
+  <button id="bConnect">Connecter</button>
+  <div class="ports" id="ports"></div>
+</section>
+
+<section class="step">
+  <h2>2. Test SysEx universel</h2>
+  <p class="m">Demande à la pédale de s'identifier. Si une réponse arrive, le SysEx passe dans les deux sens.</p>
+  <button id="bId" disabled>Envoyer la demande d'identité</button>
+  <div class="out" id="idOut"></div>
+</section>
+
+<section class="step">
+  <h2>3. Lire le nom du patch</h2>
+  <p class="m">Lecture du patch en cours avec le protocole Roland. Les adresses par défaut sont une hypothèse à valider.</p>
+  <div class="row"><button id="bEd" class="sec" disabled>Activer le mode éditeur</button><button id="bName" disabled>Lire le nom</button></div>
+  <div class="out" id="nameOut"></div>
+  <details><summary>Paramètres avancés</summary>
+    <div class="grid2">
+      <div><label for="model">Model ID</label><input id="model" value="00 00 00 30"></div>
+      <div><label for="dev">Device ID</label><input id="dev" value="10"></div>
+      <div><label for="addr">Adresse du nom</label><input id="addr" value="10 00 00 00"></div>
+      <div><label for="size">Taille</label><input id="size" value="00 00 00 10"></div>
+    </div>
+  </details>
+</section>
+
+<style>
+pre{background:var(--box);color:#d8f5dd;font:12.5px/1.5 'JetBrains Mono',monospace;padding:12px;border-radius:10px;max-height:300px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0}
+</style>
+<section class="step">
+  <h2>4. Journal</h2>
+  <p class="m">Tourne le sélecteur de patch de la GT-1 : les messages reçus s'affichent ici. Copie le journal et colle-le-moi.</p>
+  <div class="row"><button id="bCopy" class="sec">Copier le journal</button><button id="bClear" class="sec">Vider</button></div>
+  <pre id="log">—</pre>
+  <details><summary>Envoyer un message brut (hex)</summary>
+    <div class="row"><input id="raw" placeholder="F0 7E 7F 06 01 F7"><button id="bRaw" class="sec" disabled>Envoyer</button></div>
+  </details>
+</section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+let access=null,inp=null,out=null,lines=[];
+const hex=a=>Array.from(a,b=>b.toString(16).padStart(2,'0').toUpperCase()).join(' ');
+const parse=s=>s.trim().split(/[\s,]+/).filter(Boolean).map(x=>parseInt(x,16));
+const t=()=>new Date().toLocaleTimeString('fr-BE');
+function log(s){lines.push(t()+'  '+s);if(lines.length>300)lines.shift();$('log').textContent=lines.join('\n');$('log').scrollTop=1e9}
+function led(id,st){$(id).className='led'+(st?' '+st:'')}
+function verdict(s){$('verdict').textContent=s}
+const cs=d=>(128-d.reduce((a,b)=>a+b,0)%128)%128;
+
+if(navigator.requestMIDIAccess){led('l1','on');log('Web MIDI présent dans ce navigateur.')}
+else{led('l1','bad');verdict('Web MIDI absent : ouvre cette page dans MIDIWeb Browser, pas dans Safari.');log('navigator.requestMIDIAccess introuvable. UA: '+navigator.userAgent)}
+
+function send(bytes,label){
+  if(!out){log('Aucune sortie MIDI sélectionnée.');return}
+  try{out.send(bytes);log('→ '+(label?label+' : ':'')+hex(bytes))}
+  catch(e){log('Erreur envoi : '+e.message);if(bytes[0]===0xF0){led('l3','bad');verdict('Le navigateur refuse d\'envoyer du SysEx.')}}
+}
+function onMsg(e){
+  const d=e.data;log('← '+hex(d));
+  if(d[0]===0xF0&&d[1]===0x7E&&d[3]===0x06&&d[4]===0x02){
+    led('l3','on');verdict('SysEx OK dans les deux sens : l\'option A est viable.');
+    $('idOut').textContent='Réponse reçue · fabricant '+hex([d[5]])+(d[5]===0x41?' (Roland)':'')+' · famille '+hex(d.slice(6,8))+' · modèle '+hex(d.slice(8,10));
+  }
+  if(d[0]===0xF0&&d[1]===0x41&&d[d.length-1]===0xF7){
+    led('l3','on');
+    const m=parse($('model').value).length,data=d.slice(3+m+1+4,d.length-2);
+    if(d[3+m]===0x12){const txt=String.fromCharCode(...data.filter(b=>b>=32&&b<127));$('nameOut').textContent='Données reçues : « '+txt+' »'}
+  }
+  if((d[0]&0xF0)===0xC0)log('   (changement de patch → programme '+(d[1]+1)+')');
+}
+function pick(){
+  const ins=[...access.inputs.values()],outs=[...access.outputs.values()];
+  $('ports').textContent='Entrées : '+(ins.map(p=>p.name).join(', ')||'aucune')+' | Sorties : '+(outs.map(p=>p.name).join(', ')||'aucune');
+  const f=l=>l.find(p=>/gt-?1/i.test(p.name))||l.find(p=>/boss|roland/i.test(p.name))||l[0]||null;
+  if(inp)inp.onmidimessage=null;
+  inp=f(ins);out=f(outs);
+  if(inp)inp.onmidimessage=onMsg;
+  const ok=!!(inp&&out);
+  led('l2',ok?'on':'bad');
+  ['bId','bEd','bName','bRaw'].forEach(id=>$(id).disabled=!ok);
+  log(ok?'Ports utilisés : '+inp.name+' / '+out.name:'GT-1 introuvable. Vérifie le câble et que la pédale est allumée.');
+  if(ok)verdict('GT-1 vue. Lance le test 2.');
+}
+$('bConnect').onclick=async()=>{
+  if(!navigator.requestMIDIAccess){log('Impossible : pas de Web MIDI.');return}
+  led('l2','wait');
+  try{access=await navigator.requestMIDIAccess({sysex:true});log('Accès MIDI accordé (sysex demandé). sysexEnabled='+access.sysexEnabled);access.onstatechange=e=>{log('État : '+e.port.name+' '+e.port.state);pick()};pick()}
+  catch(e){led('l2','bad');verdict('Accès MIDI refusé : '+e.message);log('requestMIDIAccess a échoué : '+e.name+' '+e.message)}
+};
+$('bId').onclick=()=>{led('l3','wait');$('idOut').textContent='En attente…';send([0xF0,0x7E,0x7F,0x06,0x01,0xF7],'Identity request');
+  setTimeout(()=>{if($('l3').className.includes('wait')){led('l3','bad');$('idOut').textContent='Aucune réponse après 2 s.';verdict('Pas de réponse SysEx : le navigateur filtre peut-être le SysEx. On passera par le Raspberry Pi.')}},2000)};
+function head(cmd){return[0xF0,0x41,...parse($('dev').value),...parse($('model').value),cmd]}
+$('bEd').onclick=()=>{const b=[0x7F,0x00,0x00,0x01,0x01];send([...head(0x12),...b,cs(b),0xF7],'Mode éditeur ON')};
+$('bName').onclick=()=>{const b=[...parse($('addr').value),...parse($('size').value)];$('nameOut').textContent='En attente…';send([...head(0x11),...b,cs(b),0xF7],'Lecture RQ1');
+  setTimeout(()=>{if($('nameOut').textContent==='En attente…')$('nameOut').textContent='Pas de réponse : adresse ou model ID à ajuster.'},2000)};
+$('bRaw').onclick=()=>{const b=parse($('raw').value);if(b.some(isNaN)||!b.length){log('Hex invalide.');return}send(b,'Brut')};
+$('bClear').onclick=()=>{lines=[];$('log').textContent='—'};
+$('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(lines.join('\n'));$('bCopy').textContent='Copié'}catch(e){$('bCopy').textContent='Copie refusée : sélectionne le texte'}setTimeout(()=>$('bCopy').textContent='Copier le journal',2000)};
+}
+</script>
+</body>
+</html>
